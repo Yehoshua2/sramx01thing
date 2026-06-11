@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0f11">
+<title>SRAM X01 Build Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0e0f11;
+  --bg2: #16181c;
+  --bg3: #1e2127;
+  --border: rgba(255,255,255,0.07);
+  --border-hi: rgba(255,255,255,0.14);
+  --text: #e8eaed;
+  --muted: #6b7280;
+  --accent: #e8320a;
+  --accent2: #ff6b40;
+  --blue: #3b82f6;
+  --green: #22c55e;
+  --amber: #f59e0b;
+  --fh: 'Barlow Condensed', sans-serif;
+  --fb: 'Barlow', sans-serif;
+  --fm: 'JetBrains Mono', monospace;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--fb);
+  font-size: 15px;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.012) 39px, rgba(255,255,255,0.012) 40px),
+    repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.012) 39px, rgba(255,255,255,0.012) 40px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 20px) calc(var(--safe-r) + 16px) calc(var(--safe-bot) + 36px) calc(var(--safe-l) + 16px);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.eyebrow { font-family: var(--fm); font-size: 9px; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 2px; }
+.title { font-family: var(--fh); font-size: clamp(26px, 9vw, 40px); font-weight: 700; letter-spacing: 0.01em; line-height: 1; text-transform: uppercase; }
+.title span { color: var(--accent); }
+.subtitle { font-family: var(--fm); font-size: 9px; color: var(--muted); margin-top: 4px; }
+
+.header-badge { background: var(--bg3); border: 1px solid var(--border-hi); border-radius: 8px; padding: 8px 12px; text-align: right; flex-shrink: 0; }
+.hb-label { font-family: var(--fm); font-size: 8px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+.hb-val { font-family: var(--fh); font-size: 20px; font-weight: 700; color: var(--text); }
+
+/* Summary cards */
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 10px; position: relative; overflow: hidden; }
+.card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--card-accent, transparent); }
+.card.c-total { --card-accent: var(--muted); }
+.card.c-saved  { --card-accent: var(--blue); }
+.card.c-remain { --card-accent: var(--accent); }
+
+.card-label { font-family: var(--fm); font-size: 8px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
+.card-value { font-family: var(--fh); font-size: clamp(17px, 5.5vw, 26px); font-weight: 700; line-height: 1; }
+.c-total .card-value { color: var(--text); }
+.c-saved  .card-value { color: var(--blue); }
+.c-remain .card-value { color: var(--accent2); }
+.card-sub { font-family: var(--fm); font-size: 8px; color: var(--muted); margin-top: 3px; }
+
+/* Overall bar */
+.overall-wrap { margin-bottom: 14px; }
+.overall-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.overall-label { font-family: var(--fm); font-size: 9px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+.overall-pct { font-family: var(--fh); font-size: 16px; font-weight: 700; color: var(--text); }
+.overall-bar-bg { height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+.overall-bar-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--accent)); border-radius: 3px; transition: width 0.4s ease; }
+
+/* Owned */
+.owned-section { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+.owned-title { font-family: var(--fm); font-size: 8px; color: var(--green); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; }
+.owned-items { display: flex; flex-direction: column; gap: 5px; }
+.owned-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.owned-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+
+/* Compat note */
+.compat-note { background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.2); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
+.compat-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); flex-shrink: 0; margin-top: 5px; }
+.compat-text { font-family: var(--fm); font-size: 10px; color: var(--amber); line-height: 1.6; }
+
+.section-head { font-family: var(--fh); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+
+/* Component card */
+.component { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 13px; margin-bottom: 8px; transition: border-color 0.2s; }
+.component.is-done { border-color: rgba(34,197,94,0.25); }
+
+.comp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.comp-name { font-family: var(--fh); font-size: clamp(14px, 4.5vw, 18px); font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--text); line-height: 1.15; }
+.comp-sku { font-family: var(--fm); font-size: 9px; color: var(--muted); margin-top: 3px; word-break: break-word; line-height: 1.4; }
+
+.comp-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+.msrp-label { font-family: var(--fm); font-size: 8px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+.msrp-val { font-family: var(--fh); font-size: 18px; font-weight: 700; color: var(--text); line-height: 1; }
+
+.status-badge { font-family: var(--fm); font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+.badge-done     { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.25); }
+.badge-progress { background: rgba(59,130,246,0.12); color: var(--blue);  border: 1px solid rgba(59,130,246,0.25); }
+.badge-none     { background: var(--bg3); color: var(--muted); border: 1px solid var(--border); }
+
+/* Input row */
+.comp-input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.input-label { font-family: var(--fm); font-size: 9px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; flex-shrink: 0; }
+.dollar-wrap { position: relative; display: flex; align-items: center; }
+.dollar-sign { position: absolute; left: 10px; font-family: var(--fm); font-size: 13px; color: var(--muted); pointer-events: none; }
+.saved-input {
+  background: var(--bg3);
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--fm);
+  font-size: 14px;
+  padding: 10px 10px 10px 24px;
+  width: 100px;
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+}
+.saved-input:focus { border-color: var(--blue); }
+
+.comp-pct { font-family: var(--fh); font-size: 15px; font-weight: 700; color: var(--muted); min-width: 40px; text-align: right; }
+.comp-pct.done     { color: var(--green); }
+.comp-pct.progress { color: var(--blue); }
+.remaining-label { font-family: var(--fm); font-size: 9px; color: var(--muted); margin-left: auto; text-align: right; }
+
+/* Bar */
+.bar-bg { height: 6px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+.bar-fill.done     { background: var(--green); }
+.bar-fill.progress { background: linear-gradient(90deg, var(--blue), #60a5fa); }
+
+/* Footer */
+.footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.footer-note { font-family: var(--fm); font-size: 9px; color: var(--muted); line-height: 1.7; }
+.reset-btn {
+  font-family: var(--fm); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  background: transparent; border: 1px solid var(--border-hi); color: var(--muted);
+  padding: 0 16px; border-radius: 8px; cursor: pointer; min-height: 44px; transition: all 0.2s;
+  flex-shrink: 0;
+}
+.reset-btn:active { border-color: var(--accent); color: var(--accent2); }
+
+/* Narrow screens */
+@media (max-width: 360px) {
+  .card { padding: 9px 7px; }
+  .card-value { font-size: 15px; }
+  .card-label, .card-sub, .hb-label { font-size: 7px; }
+  .saved-input { width: 88px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div>
+      <div class="eyebrow">Build tracker</div>
+      <div class="title">SRAM <span>X01</span></div>
+      <div class="subtitle">Eagle 12-speed // drivetrain build</div>
+    </div>
+    <div class="header-badge">
+      <div class="hb-label">Parts</div>
+      <div class="hb-val">6</div>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="card c-total">
+      <div class="card-label">Total</div>
+      <div class="card-value" id="total-val">$0</div>
+      <div class="card-sub">MSRP</div>
+    </div>
+    <div class="card c-saved">
+      <div class="card-label">Saved</div>
+      <div class="card-value" id="saved-val">$0</div>
+      <div class="card-sub" id="saved-sub">0%</div>
+    </div>
+    <div class="card c-remain">
+      <div class="card-label">Left</div>
+      <div class="card-value" id="remain-val">$0</div>
+      <div class="card-sub" id="remain-sub">to go</div>
+    </div>
+  </div>
+
+  <div class="overall-wrap">
+    <div class="overall-header">
+      <span class="overall-label">Overall progress</span>
+      <span class="overall-pct" id="overall-pct">0%</span>
+    </div>
+    <div class="overall-bar-bg">
+      <div class="overall-bar-fill" id="overall-fill" style="width:0%;"></div>
+    </div>
+  </div>
+
+  <div class="owned-section">
+    <div class="owned-title">✓ Already owned</div>
+    <div class="owned-items">
+      <div class="owned-item"><div class="owned-dot"></div>E*thirteen carbon crankset</div>
+      <div class="owned-item"><div class="owned-dot"></div>E*thirteen 34t chainring</div>
+    </div>
+  </div>
+
+  <div class="compat-note">
+    <div class="compat-dot"></div>
+    <div class="compat-text">XD driver swap required — Kovee Elite 30 ships with Microspline. XD driver body &amp; end cap included in build. Reuse pawls &amp; springs from existing Microspline driver.</div>
+  </div>
+
+  <div class="section-head">Components to purchase</div>
+  <div id="components-list"></div>
+
+  <div class="footer">
+    <div class="footer-note">Saved locally in browser.<br>Last updated: <span id="last-updated">never</span></div>
+    <button class="reset-btn" onclick="resetAll()">↺ Reset</button>
+  </div>
+
+</div>
+<script>
+const components = [
+  { id: 'rd',       name: 'Rear derailleur',    sku: 'RD-X01-B2',                                                    msrp: 235 },
+  { id: 'shifter',  name: 'Trigger shifter',    sku: 'SL-X01-B2',                                                    msrp: 105 },
+  { id: 'cassette', name: 'Cassette 10-52t',    sku: 'CS-XG-1295-A3',                                                msrp: 455 },
+  { id: 'chain',    name: 'Chain 126-link',     sku: 'CN-EAGL-X01-A1',                                               msrp: 75  },
+  { id: 'xddriver', name: 'XD driver body',     sku: '552411',                                                       msrp: 110 },
+  { id: 'endcaps',  name: 'Drive side end cap', sku: 'W527033 — Bontrager Rapid Drive 5mm Drive Side Axle End Cap',  msrp: 22  },
+];
+
+const KEY = 'sram_x01_v2_';
+function load(id) { return parseFloat(localStorage.getItem(KEY + id) || '0') || 0; }
+function save(id, val) {
+  localStorage.setItem(KEY + id, val);
+  localStorage.setItem(KEY + 'updated', new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+}
+function fmt(n) { return '$' + Math.round(n).toLocaleString(); }
+function pct(s, t) { return Math.min(100, Math.round((s / t) * 100)); }
+
+function buildComponents() {
+  const list = document.getElementById('components-list');
+  list.innerHTML = '';
+  components.forEach(c => {
+    const s = load(c.id);
+    const p = pct(s, c.msrp);
+    const done = s >= c.msrp;
+    const inProg = s > 0 && !done;
+    const rem = Math.max(0, c.msrp - s);
+    const el = document.createElement('div');
+    el.className = 'component' + (done ? ' is-done' : '');
+    el.dataset.id = c.id;
+    el.innerHTML = `
+      <div class="comp-top">
+        <div>
+          <div class="comp-name">${c.name}</div>
+          <div class="comp-sku">${c.sku}</div>
+        </div>
+        <div class="comp-right">
+          <div>
+            <div class="msrp-label">MSRP</div>
+            <div class="msrp-val">${fmt(c.msrp)}</div>
+          </div>
+          <span class="status-badge ${done ? 'badge-done' : inProg ? 'badge-progress' : 'badge-none'}">${done ? '✓ purchased' : inProg ? 'in progress' : 'not started'}</span>
+        </div>
+      </div>
+      <div class="comp-input-row">
+        <span class="input-label">Saved</span>
+        <div class="dollar-wrap">
+          <span class="dollar-sign">$</span>
+          <input class="saved-input" type="number" inputmode="decimal" min="0" step="1" value="${Math.round(s)}" data-id="${c.id}">
+        </div>
+        <span class="comp-pct ${done ? 'done' : inProg ? 'progress' : ''}" data-pct="${c.id}">${p}%</span>
+        <span class="remaining-label" data-rem="${c.id}">${done ? 'complete' : fmt(rem) + ' left'}</span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill ${done ? 'done' : inProg ? 'progress' : ''}" data-bar="${c.id}" style="width:${p}%;"></div>
+      </div>`;
+    list.appendChild(el);
+  });
+  list.querySelectorAll('.saved-input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const id = e.target.dataset.id;
+      const val = Math.max(0, parseFloat(e.target.value) || 0);
+      save(id, val);
+      updateComponent(id, val);
+      updateSummary();
+    });
+  });
+}
+
+function updateComponent(id, val) {
+  const c = components.find(x => x.id === id);
+  if (!c) return;
+  const p = pct(val, c.msrp);
+  const done = val >= c.msrp;
+  const inProg = val > 0 && !done;
+  const rem = Math.max(0, c.msrp - val);
+  const row = document.querySelector(`.component[data-id="${id}"]`);
+  if (row) {
+    row.className = 'component' + (done ? ' is-done' : '');
+    const badge = row.querySelector('.status-badge');
+    badge.className = 'status-badge ' + (done ? 'badge-done' : inProg ? 'badge-progress' : 'badge-none');
+    badge.textContent = done ? '✓ purchased' : inProg ? 'in progress' : 'not started';
+  }
+  const bar = document.querySelector(`[data-bar="${id}"]`);
+  if (bar) { bar.className = 'bar-fill ' + (done ? 'done' : inProg ? 'progress' : ''); bar.style.width = p + '%'; }
+  const pctEl = document.querySelector(`[data-pct="${id}"]`);
+  if (pctEl) { pctEl.className = 'comp-pct ' + (done ? 'done' : inProg ? 'progress' : ''); pctEl.textContent = p + '%'; }
+  const remEl = document.querySelector(`[data-rem="${id}"]`);
+  if (remEl) remEl.textContent = done ? 'complete' : fmt(rem) + ' left';
+}
+
+function updateSummary() {
+  const total = components.reduce((a, c) => a + c.msrp, 0);
+  const totalSaved = components.reduce((a, c) => a + Math.min(load(c.id), c.msrp), 0);
+  const remaining = Math.max(0, total - totalSaved);
+  const p = pct(totalSaved, total);
+  document.getElementById('total-val').textContent = fmt(total);
+  document.getElementById('saved-val').textContent = fmt(totalSaved);
+  document.getElementById('saved-sub').textContent = p + '%';
+  document.getElementById('remain-val').textContent = fmt(remaining);
+  document.getElementById('remain-sub').textContent = p === 100 ? 'complete!' : 'to go';
+  document.getElementById('overall-pct').textContent = p + '%';
+  document.getElementById('overall-fill').style.width = p + '%';
+  const updated = localStorage.getItem(KEY + 'updated');
+  document.getElementById('last-updated').textContent = updated || 'never';
+}
+
+function resetAll() {
+  if (!confirm('Reset all saved amounts to $0?')) return;
+  components.forEach(c => localStorage.removeItem(KEY + c.id));
+  localStorage.removeItem(KEY + 'updated');
+  buildComponents();
+  updateSummary();
+}
+
+buildComponents();
+updateSummary();
+</script>
+</body>
+</html>
